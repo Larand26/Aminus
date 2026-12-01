@@ -18,6 +18,15 @@
   filter: brightness(0.95);
 }
 
+.button-content.active {
+  background: var(--cor-primaria);
+}
+
+.button-content:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
 .button-content i {
   font-size: 15px;
   color: #fff;

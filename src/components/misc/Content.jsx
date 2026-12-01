@@ -26,6 +26,7 @@ class Content extends Component {
                 <ButtonContent
                   key={index}
                   icon={page.icon}
+                  title={page.name}
                   onClick={page.onClick}
                   className={page.className}
                 />

@@ -55,29 +55,17 @@ class Whatsapp extends Component {
     };
   }
 
-  pageOptions = [
-    {
-      name: "Mensagens",
-      icon: "fa-brands fa-whatsapp",
-      onClick: () => {
-        this.setState({ page: "messages" });
-      },
-    },
-    {
-      name: "Contatos",
-      icon: "fa fa-phone-flip",
-      onClick: () => {
-        this.setState({ page: "contacts" });
-      },
-    },
-    {
-      name: "Configurações",
-      icon: "fa-solid fa-gear",
-      onClick: () => {
-        this.setState({ page: "configurations" });
-      },
-    },
-  ];
+  // Abas da tela; a aba atual recebe a classe "active"
+  getPageOptions = () =>
+    [
+      { id: "messages", name: "Mensagens", icon: "fa-brands fa-whatsapp" },
+      { id: "contacts", name: "Contatos", icon: "fa fa-phone-flip" },
+      { id: "configurations", name: "Conexão", icon: "fa-solid fa-gear" },
+    ].map((page) => ({
+      ...page,
+      className: this.state.page === page.id ? "active" : "",
+      onClick: () => this.setState({ page: page.id }),
+    }));
 
   handleGetContacts = async () => {
     const filters = {
@@ -437,7 +425,7 @@ class Whatsapp extends Component {
           </SideBar>
           <Content
             title="Whatsapp"
-            pages={this.pageOptions}
+            pages={this.getPageOptions()}
             timer={this.state.timer}
           >
             {this.state.page === "messages" && (
@@ -452,6 +440,9 @@ class Whatsapp extends Component {
                 onSendMessages={this.handleSendMessages}
                 sending={this.state.sending}
                 progress={this.state.progress}
+                timer={this.state.timer}
+                // O backend bloqueia novos disparos por 5 min, exceto para admin
+                locked={this.state.timer > 0 && this.state.user?.roleId !== 1}
               />
             )}
             {this.state.page === "contacts" && (

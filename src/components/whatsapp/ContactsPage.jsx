@@ -28,9 +28,13 @@ class ContactsPage extends Component {
   }
   render() {
     const { contactsData, onDelete, onSave, loading, onAdd } = this.props;
+    const { newContact } = this.state;
+    const canAdd =
+      newContact.name.trim() !== "" && newContact.number.trim() !== "";
     return (
-      <>
+      <div className="wpp-contacts">
         <div className="add-contact-container">
+          <h3>Novo contato</h3>
           <InputText
             label="Nome"
             value={this.state.newContact.name}
@@ -50,7 +54,7 @@ class ContactsPage extends Component {
             }}
           />
           <InputText
-            label="CNPJ"
+            label="CNPJ (opcional)"
             value={this.state.newContact.cnpj}
             onChange={(value) => {
               this.setState({
@@ -59,17 +63,19 @@ class ContactsPage extends Component {
             }}
           />
           <Button
-            text="Adicionar"
+            text="Adicionar contato"
+            icon="fa-solid fa-plus"
+            disabled={!canAdd}
             onClick={() => {
               onAdd(this.state.newContact);
               this.setState({ newContact: { name: "", number: "", cnpj: "" } });
             }}
           />
         </div>
-        <div>
+        <div className="wpp-contacts-table">
           <TableColumn
             data={contactsData}
-            maxHeight={"350px"}
+            maxHeight={"100%"}
             loading={loading}
           >
             <Column id={"CONTATO_ID"} label={"ID"} />
@@ -159,7 +165,7 @@ class ContactsPage extends Component {
             />
           </TableColumn>
         </div>
-      </>
+      </div>
     );
   }
 }

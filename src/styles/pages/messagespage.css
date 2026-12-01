@@ -1,32 +1,277 @@
-.messagespage-container {
-  height: 100%;
-  padding: 10px;
+/* ===== Tela de disparo do WhatsApp =====
+   Compositor à esquerda, destinatários à direita.
+   A faixa de envio (ardósia) é o único elemento de destaque da tela. */
+
+.wpp-messages {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 12px;
   box-sizing: border-box;
 }
 
-.messagespage-main-container {
-  display: flex;
-  padding: 10px 0;
-  gap: 10px;
-}
-.messagespage-main-container > div {
-  flex: 1;
-}
-
-.messagespage-table-actions {
+.wpp-panel {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  box-sizing: border-box;
-  gap: 10px;
+  min-height: 0;
+  border: 1px solid #d6dcda;
+  border-radius: 10px;
+  background-color: var(--cor-branco);
+  overflow: hidden;
 }
 
-.messagespage-table-actions .btn-send {
-  width: 100%;
-  background-color: var(--cor-amarelo);
-  border: none;
+.wpp-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 8px;
+}
+
+.wpp-panel-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cor-primaria);
+}
+
+.wpp-muted {
+  font-size: 12px;
+  color: #6b7a78;
+  text-align: right;
+}
+
+/* --- Fotos --- */
+.wpp-composer .input-photo {
+  margin: 0 16px;
+  width: auto;
+  height: 112px;
+  flex: 0 0 auto;
+  border: 1px dashed #b9c4c1;
+  border-radius: 8px;
+  background-color: #f4f7f6;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.wpp-composer .input-photo:hover {
+  border-color: var(--cor-selecionado);
+  background-color: #eef3f2;
+}
+
+.wpp-composer .input-photo .photo-preview-container {
+  width: 100px;
+  height: 100px;
+  padding: 6px;
+}
+
+.wpp-composer .input-photo .photo-preview {
+  border-radius: 4px;
+  background-color: var(--cor-branco);
+}
+
+/* --- Texto --- */
+.wpp-message-field {
+  flex: 1;
+  min-height: 120px;
+  padding: 0 16px 16px;
+  display: flex;
+}
+
+.wpp-message-field .input-textarea {
+  flex: 1;
+  font-family: var(--fonte-principal);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+  padding: 12px 14px;
+  border: 1px solid #d6dcda;
+  border-radius: 8px;
+  background-color: #f4f7f6;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.wpp-message-field .input-textarea:focus {
+  outline: none;
+  border-color: var(--cor-primaria);
+  background-color: var(--cor-branco);
+}
+
+/* --- Faixa de envio --- */
+.wpp-sendbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  background-color: var(--cor-primaria);
   color: var(--cor-branco);
-  padding: 10px;
-  border-radius: 50px;
+  min-height: 72px;
+  box-sizing: border-box;
+}
+
+.wpp-sendbar-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.wpp-sendbar-count {
+  font-family: var(--fonte-titulo);
+  font-size: 48px;
+  line-height: 1;
+  color: var(--cor-amarelo);
+  min-width: 1ch;
+}
+
+.wpp-sendbar-summary p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #dfe6e4;
+}
+
+.wpp-sendbar .wpp-btn-send {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--cor-amarelo);
+  color: var(--cor-primaria);
+  font-family: var(--fonte-principal);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.wpp-sendbar .wpp-btn-send:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.wpp-sendbar .wpp-btn-send:focus-visible {
+  outline: 2px solid var(--cor-branco);
+  outline-offset: 2px;
+}
+
+.wpp-sendbar .wpp-btn-send:disabled {
+  background-color: #3f5466;
+  color: #9fb0ad;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.wpp-sendbar-progress {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wpp-sendbar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wpp-sendbar .progress-bar-container {
+  flex-direction: row;
+  gap: 12px;
+}
+
+.wpp-sendbar .bar {
+  border-color: var(--cor-amarelo);
+  background-color: #3f5466;
+}
+
+.wpp-sendbar .progress-content {
+  font-family: var(--fonte-titulo);
+  font-size: 22px;
+  white-space: nowrap;
+  color: var(--cor-amarelo);
+}
+
+/* --- Destinatários --- */
+.wpp-recipients-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wpp-recipients-table .table-wrapper {
+  flex: 1;
+  min-height: 0;
+}
+
+.wpp-recipients-table .table-search {
+  padding: 0 16px 10px;
+}
+
+.wpp-recipients-table .table-search input {
+  width: 100%;
+  border-width: 1px;
+  border-color: #b9c4c1;
+  border-radius: 8px;
+  padding: 7px 12px;
+}
+
+.wpp-recipients-table .table-search input:focus {
+  outline: none;
+  border-color: var(--cor-primaria);
+}
+
+.wpp-recipients-table .table th,
+.wpp-recipients-table .table td {
+  border-left: none;
+  border-right: none;
+  border-color: #e3e8e6;
+}
+
+.wpp-recipients-table .even-row {
+  background-color: var(--cor-branco);
+}
+
+.wpp-recipients-table .odd-row {
+  background-color: #f4f7f6;
+}
+
+.wpp-recipients-table .table td {
+  text-align: left;
+  padding: 7px 10px;
+}
+
+.wpp-recipients-table .table td:first-child,
+.wpp-recipients-table .table th:first-child {
+  width: 44px;
+  text-align: center;
+}
+
+.wpp-recipients-table .table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-weight: 600;
+}
+
+.wpp-recipients-table .table-no-data {
+  text-align: center !important;
+  white-space: normal;
+  padding: 32px 16px !important;
+  color: #6b7a78;
+}
+
+@media (max-width: 900px) {
+  .wpp-messages {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .wpp-recipients {
+    min-height: 320px;
+  }
 }

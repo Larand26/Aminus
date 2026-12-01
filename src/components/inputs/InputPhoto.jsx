@@ -46,7 +46,7 @@ class InputPhoto extends Component {
   };
 
   render() {
-    const { photos = [], onChange = () => {} } = this.props;
+    const { photos = [], onChange = () => {}, emptyHint } = this.props;
     return (
       <div
         className="input-photo"
@@ -54,6 +54,14 @@ class InputPhoto extends Component {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => this.handleDrop(e)}
       >
+        {/* Texto de ajuda quando ainda não há fotos (opcional) */}
+        {emptyHint && photos.length === 0 && (
+          <div className="input-photo-empty">
+            <i className="fa-solid fa-images"></i>
+            <span>{emptyHint}</span>
+          </div>
+        )}
+
         {/* Exibe as fotos selecionadas */}
         {photos.map((photo, index) => (
           <div key={index} className="photo-preview-container">
