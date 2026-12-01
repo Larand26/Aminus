@@ -64,7 +64,14 @@ O login compara a senha (em maiúsculas) com a tabela `USUARIOS` do MySQL princi
 
 ### Outras integrações
 
-Frete via Frenet (`FRENET_API_KEY`), WhatsApp via servidor WPPConnect (`WPP_CONNECT_API_URL`, com progresso enviado pelo evento `progressUpdate` / `window.api.onProgressUpdate`), PDF de cubagem com jsPDF, gerado no main process.
+Frete via Frenet (`FRENET_API_KEY`), PDF de cubagem com jsPDF, gerado no main process.
+
+WhatsApp via WhatsApp Engine API (projeto `wpp-server`, env `WHATSAPP_API_URL` já com `/api/v1` e `WHATSAPP_API_KEY` = `API_SECRET_KEY` do servidor, um Bearer único para todos):
+- [WhatsappApiService](electron/src/services/WhatsappApiService.js) é o cliente HTTP. Ele desembrulha o envelope `{success, data, error:{code}}`, traduz os códigos de erro para português (`WhatsappApiError`) e normaliza os telefones para DDI+DDD (`55` quando vêm 10 ou 11 dígitos).
+- O `sessionId` de cada vendedor é `KEYS_WHATSAPP.SESSION` e precisa casar com `^[A-Za-z0-9_-]{3,64}$`. `KEY_VALUE` não é mais usado.
+- O envio usa os endpoints `/bulk`: um job por foto e depois um job de texto, criados um de cada vez (o servidor aceita no máximo 10 jobs pendentes por sessão e 1.000 destinatários por job). O progresso vem do polling de `GET .../messages/bulk/:jobId` e é repassado pelo evento `progressUpdate` / `window.api.onProgressUpdate`.
+- O body tem limite de 25 MB. Não há webhooks: o app desktop não recebe POST.
+- "Deslogar" faz `DELETE /sessions/:id`, que apaga o pareamento.
 
 ### Configuração e ambiente
 

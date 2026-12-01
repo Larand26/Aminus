@@ -1,4 +1,5 @@
 import WhatsappService from "../services/WhatsappService.js";
+import WhatsappApiService from "../services/WhatsappApiService.js";
 
 class WhatsappController {
   static async verifyContactOwnership(contactId, decodedToken) {
@@ -151,55 +152,58 @@ class WhatsappController {
     }
   }
 
+  /**
+   * Converte o status da API nas flags usadas pela tela.
+   * - isOpen: a sessão existe e o navegador está ativo (iniciando, aguardando QR ou conectada).
+   * - isConnected: pareada com o celular.
+   * @param {import("../services/WhatsappApiService.js").SessionStatusData|null} statusData
+   */
+  static sessionFlags(statusData) {
+    const status = statusData?.status ?? null;
+    return {
+      status,
+      isOpen: ["INITIALIZING", "QRCODE", "CONNECTED"].includes(status),
+      isConnected: status === "CONNECTED",
+    };
+  }
+
   static async startSession(decodedToken) {
     try {
-      // Pega a sessão da Sessão
       const session = await WhatsappService.getSession(decodedToken.id);
+      const sessionId = session.SESSION;
 
-      const [sessionStatusResult, sessionConnectionResult] = await Promise.all([
-        // Verifica Status da Sessão
-        WhatsappService.getSessionStatus(session),
-        // Verifica a Conexão com o Whatsapp
-        WhatsappService.checkWhatsappConnection(session),
-      ]);
-
-      if (
-        sessionStatusResult?.data?.status === "CONNECTED" &&
-        sessionConnectionResult?.data?.message === "Connected"
-      ) {
+      const currentStatus = await WhatsappApiService.getStatus(sessionId);
+      if (currentStatus?.status === "CONNECTED") {
         return {
           success: true,
           message: "Session is already connected.",
-          data: {
-            isOpen: true,
-            isConnected: true,
-          },
+          data: WhatsappController.sessionFlags(currentStatus),
         };
       }
 
-      // Retorna QR Code se necessário
-      const startSessionResult = await WhatsappService.startSession(session);
+      // Cria a sessão, ou reinicia uma parada; se já estiver rodando, segue para o QR.
+      await WhatsappApiService.createSession(sessionId);
 
-      if (!startSessionResult.success) {
-        return {
-          success: false,
-          error: startSessionResult.error,
-          message: "Failed to start session.",
-        };
+      const qrResult = await WhatsappApiService.getQrCode(sessionId);
+      const statusData = await WhatsappApiService.getStatus(sessionId);
+
+      let qrcode = qrResult?.qrCodeBase64 || null;
+      if (qrcode && !qrcode.startsWith("data:")) {
+        qrcode = `data:image/png;base64,${qrcode}`;
       }
 
       return {
         success: true,
         data: {
-          ...startSessionResult.data,
-          isOpen: sessionStatusResult?.data?.status === "CONNECTED",
-          isConnected: sessionConnectionResult?.data?.message === "Connected",
+          ...WhatsappController.sessionFlags(statusData),
+          qrcode,
         },
       };
     } catch (error) {
       return {
         success: false,
         error: error.message,
+        code: error.code,
         message: "An error occurred while starting the session.",
       };
     }
@@ -207,31 +211,28 @@ class WhatsappController {
 
   static async closeSession(decodedToken) {
     try {
-      // Pega a sessão da Sessão
       const session = await WhatsappService.getSession(decodedToken.id);
-      // Fecha a sessão
-      const closeSessionResult = await WhatsappService.closeSession(session);
-
-      if (!closeSessionResult.success) {
-        return {
-          success: false,
-          error: closeSessionResult.error,
-          message: "Failed to close session.",
-        };
-      }
+      // Logout: encerra o navegador e apaga o pareamento no servidor.
+      await WhatsappApiService.deleteSession(session.SESSION);
 
       return {
         success: true,
-        data: {
-          isOpen: false,
-          isConnected: false,
-        },
+        data: { status: null, isOpen: false, isConnected: false },
         message: "Session closed successfully.",
       };
     } catch (error) {
+      // Sessão que já não existe no servidor equivale a fechada.
+      if (error.code === "SESSION_NOT_FOUND") {
+        return {
+          success: true,
+          data: { status: null, isOpen: false, isConnected: false },
+          message: "Session already closed.",
+        };
+      }
       return {
         success: false,
         error: error.message,
+        code: error.code,
         message: "An error occurred while closing the session.",
       };
     }
@@ -245,18 +246,39 @@ class WhatsappController {
     onProgressUpdate,
   ) {
     try {
-      // Pega a sessão da Sessão
+      if (!message && (!photos || photos.length === 0)) {
+        return {
+          success: false,
+          error: "Nenhuma mensagem ou foto para enviar.",
+          message: "Please provide a message or photos to send.",
+        };
+      }
+
       const session = await WhatsappService.getSession(decodedToken.id);
 
       // Pega os contatos do banco de dados para garantir que pertencem ao vendedor
-      const contactIds = contacts.map((c) => c.CONTATO_ID);
+      // (getContacts força sellerId = decodedToken.id para quem não é admin).
+      const contactIds = [
+        ...new Set((contacts || []).map((c) => c.CONTATO_ID)),
+      ];
       const contactsResult = await WhatsappController.getContacts(
-        {
-          id: contactIds,
-          sellerId: decodedToken.id != 1 ? decodedToken.id : null, // Se for admin, pode enviar para os contatos de todos os vendedores
-        },
+        { id: contactIds },
         decodedToken,
       );
+
+      // Rejeita se algum contato pedido não pertence ao vendedor (ou não existe mais).
+      if (
+        contactsResult.success &&
+        contactsResult.data &&
+        contactsResult.data.length !== contactIds.length
+      ) {
+        return {
+          success: false,
+          error:
+            "Há contatos selecionados que não existem ou não pertencem a você.",
+          message: "Failed to fetch contacts.",
+        };
+      }
 
       if (
         !contactsResult.success ||
@@ -265,26 +287,17 @@ class WhatsappController {
       ) {
         return {
           success: false,
-          error: contactsResult.error,
+          error: contactsResult.error || "Nenhum contato válido selecionado.",
           message: "Failed to fetch contacts.",
         };
       }
 
-      // verifica conexão da sessão antes de enviar mensagens
-      const [sessionStatusResult, sessionConnectionResult] = await Promise.all([
-        // Verifica Status da Sessão
-        WhatsappService.getSessionStatus(session),
-        // Verifica a Conexão com o Whatsapp
-        WhatsappService.checkWhatsappConnection(session),
-      ]);
-
-      if (
-        sessionStatusResult?.data?.status !== "CONNECTED" ||
-        !sessionConnectionResult?.data?.status
-      ) {
+      // Verifica a conexão antes de criar os disparos
+      const statusData = await WhatsappApiService.getStatus(session.SESSION);
+      if (statusData?.status !== "CONNECTED") {
         return {
           success: false,
-          error: "Session is not connected.",
+          error: WhatsappApiService.getErrorMessage("SESSION_NOT_CONNECTED"),
           message: "Please connect the session before sending messages.",
         };
       }
@@ -295,93 +308,44 @@ class WhatsappController {
       if (timeRemaining > 0 && decodedToken.role !== 1) {
         return {
           success: false,
-          error:
-            "Please wait " +
-            timeRemaining +
-            " seconds before sending more messages.",
+          error: `Aguarde ${timeRemaining} segundos antes de enviar mais mensagens.`,
           message: "Please wait before sending more messages.",
         };
       }
 
-      let sendPhotosResult = { success: true };
-      let sendMessageResult = { success: true };
-
-      if (!message && (!photos || photos.length === 0)) {
-        return {
-          success: false,
-          error: "No message or photos to send.",
-          message: "Please provide a message or photos to send.",
-        };
-      }
-
-      let totalMessagesToBeSent = 0;
-      let messagesSent = 0;
-      if (message) {
-        totalMessagesToBeSent += contactsResult.data.length;
-      }
-      if (photos && photos.length > 0) {
-        totalMessagesToBeSent += contactsResult.data.length * photos.length;
-      }
-
-      const progress = {
-        total: totalMessagesToBeSent,
-        sent: messagesSent,
-      };
-
-      // Envia as fotos
-      if (photos && photos.length > 0) {
-        sendPhotosResult = await WhatsappService.sendPhotos({
-          session,
-          contacts: contactsResult.data,
-          photos,
-          onPhotoSent: () => {
-            progress.sent += 1;
-            onProgressUpdate({
-              type: "photo",
-              progress: { ...progress },
-            });
-          },
-        });
-      }
-
-      // Envia a mensagem
-      if (message) {
-        sendMessageResult = await WhatsappService.sendMessage({
-          session,
-          contacts: contactsResult.data,
-          message,
-          onMessageSent: () => {
-            progress.sent += 1;
-            onProgressUpdate({
-              type: "message",
-              progress: { ...progress },
-            });
-          },
-        });
-      }
-
-      // Verifica se houve erro ao enviar fotos ou mensagem
-      if (!sendPhotosResult.success || !sendMessageResult.success) {
-        return {
-          success: false,
-          error: sendPhotosResult.error || sendMessageResult.error,
-          message: "Failed to send messages.",
-          progress,
-        };
-      }
+      const result = await WhatsappService.sendBulk({
+        session,
+        contacts: contactsResult.data,
+        message,
+        photos: photos || [],
+        onProgress: ({ type, total, sent }) =>
+          onProgressUpdate({ type, progress: { total, sent } }),
+      });
 
       // Atualiza a data da última mensagem enviada para evitar spam
-      await WhatsappService.updateLastMessageTime(decodedToken.id);
+      if (result.data?.sent > 0) {
+        await WhatsappService.updateLastMessageTime(decodedToken.id);
+      }
+
+      if (!result.success) {
+        return {
+          success: false,
+          error: result.error,
+          message: result.message || "Failed to send messages.",
+          data: result.data,
+        };
+      }
 
       return {
         success: true,
         message: "Messages sent successfully.",
-        progress,
+        data: result.data,
       };
     } catch (error) {
       return {
         success: false,
         error: error.message,
+        code: error.code,
         message: "An error occurred while sending messages.",
       };
     }
@@ -390,22 +354,13 @@ class WhatsappController {
   static async checkSession(decodedToken) {
     try {
       const session = await WhatsappService.getSession(decodedToken.id);
-
-      const [sessionStatusResult, sessionConnectionResult] = await Promise.all([
-        // Verifica Status da Sessão
-        WhatsappService.getSessionStatus(session),
-        // Verifica a Conexão com o Whatsapp
-        WhatsappService.checkWhatsappConnection(session),
-      ]);
-
+      const statusData = await WhatsappApiService.getStatus(session.SESSION);
       const timeRemaining = await WhatsappService.checkLastMessageTime(session);
 
       return {
         success: true,
         data: {
-          isOpen: sessionStatusResult?.data?.status === "CONNECTED",
-          isConnected: sessionConnectionResult?.data?.status,
-          session,
+          ...WhatsappController.sessionFlags(statusData),
           timeRemaining,
         },
         message: "Session found.",
@@ -414,6 +369,7 @@ class WhatsappController {
       return {
         success: false,
         error: error.message,
+        code: error.code,
         message: "An error occurred while checking the session.",
       };
     }

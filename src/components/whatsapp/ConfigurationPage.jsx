@@ -7,6 +7,15 @@ import Button from "../buttons/Button";
 // styles
 import "../../styles/pages/configurationpage.css";
 
+// Rótulos dos status de sessão da WhatsApp Engine API
+const STATUS_LABELS = {
+  INITIALIZING: "Iniciando",
+  QRCODE: "Aguardando leitura do QR Code",
+  CONNECTED: "Conectado",
+  DISCONNECTED: "Desconectado",
+  DESTROYED: "Encerrada",
+};
+
 class ConfigurationPage extends Component {
   render() {
     const { session } = this.props;
@@ -20,6 +29,12 @@ class ConfigurationPage extends Component {
             <h2>Resumo da Sessão</h2>
             <div>
               <div className="responses">
+                <div className="response">
+                  <p className="off">Status</p>
+                  <span>
+                    {STATUS_LABELS[session?.status] || "Sessão não iniciada"}
+                  </span>
+                </div>
                 <div className="response">
                   <p className="off">Aberto</p>
                   <span>{session?.isOpen ? "Sim" : "Não"}</span>
@@ -44,11 +59,11 @@ class ConfigurationPage extends Component {
                   </li>
                   <li>
                     Se a sessão estiver <strong>desconectada</strong> clique em
-                    gerar Qr code
+                    gerar Qr code e escaneie pelo celular
                   </li>
                   <li>
-                    Use <strong>deslogar</strong> quando precisar limpar a
-                    sessão
+                    <strong>Deslogar</strong> apaga o pareamento: para voltar a
+                    usar será preciso escanear um novo QR Code
                   </li>
                 </ul>
               </div>

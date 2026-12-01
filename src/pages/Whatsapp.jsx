@@ -46,7 +46,7 @@ class Whatsapp extends Component {
       contactsSelected: [],
       sending: false,
 
-      session: { isOpen: false, isConnected: false },
+      session: { status: null, isOpen: false, isConnected: false },
       qrCode: null,
 
       toastInfo: null,
@@ -239,10 +239,13 @@ class Whatsapp extends Component {
         type: "sucesso",
       },
       session: {
+        status: response?.data?.status || null,
         isOpen: response?.data?.isOpen || false,
         isConnected: response?.data?.isConnected || false,
       },
-      qrCode: response?.data?.qrcode || null,
+      qrCode: response?.data?.isConnected
+        ? null
+        : response?.data?.qrcode || null,
     });
   };
 
@@ -270,6 +273,7 @@ class Whatsapp extends Component {
 
     this.setState({
       session: {
+        status: response?.data?.status || null,
         isOpen: response?.data?.isOpen || false,
         isConnected: response?.data?.isConnected || false,
       },
@@ -302,7 +306,7 @@ class Whatsapp extends Component {
         message: "Sessão fechada com sucesso.",
         type: "sucesso",
       },
-      session: { isOpen: false, isConnected: false },
+      session: { status: null, isOpen: false, isConnected: false },
       qrCode: null,
     });
   };
@@ -348,29 +352,41 @@ class Whatsapp extends Component {
       contactsSelected: [],
     });
 
-    console.log(response);
+    const summary = response?.data;
+    if (summary?.errors?.length) {
+      console.warn("Falhas no disparo:", summary.errors);
+    }
+    // Algo saiu: inicia o bloqueio de 5 minutos, mesmo que o disparo tenha sido interrompido.
+    if (summary?.sent > 0) {
+      this.startTimer(5 * 60);
+    }
 
     if (!response.success) {
+      const partial =
+        summary?.sent > 0 ? ` (${summary.sent} enviadas antes da falha)` : "";
       this.setState({
         toastInfo: {
           key: Date.now(),
-          message: response.error || "Erro ao enviar mensagens.",
+          message: (response.error || "Erro ao enviar mensagens.") + partial,
           type: "falha",
         },
+        progress: { total: 0, current: 0 },
       });
       return;
     }
 
+    const failed = summary?.failed || 0;
     this.setState({
       toastInfo: {
         key: Date.now(),
-        message: "Mensagens enviadas com sucesso.",
-        type: "sucesso",
+        message:
+          failed > 0
+            ? `${summary.sent} enviadas, ${failed} falharam (número inválido ou sem WhatsApp).`
+            : "Mensagens enviadas com sucesso.",
+        type: failed > 0 ? "aviso" : "sucesso",
       },
       progress: { total: 0, current: 0 },
     });
-
-    this.startTimer(5 * 60); // Reinicia o timer para 5 minutos após o envio das mensagens
   };
 
   componentDidMount() {
