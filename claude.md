@@ -53,7 +53,7 @@ O login compara a senha (em maiúsculas) com a tabela `USUARIOS` do MySQL princi
 
 - **SQL Server (ERP)**, [SQLServerDB.js](electron/src/database/SQLServerDB.js), env `DB_*`: produtos, pedidos, notas, clientes, reservas. As queries base ficam em [electron/src/database/queries/*.sql](electron/src/database/queries/). Os services leem esses arquivos e injetam as condições `WHERE` no lugar do comentário `-- Os filtros serão adicionados aqui pelo Node.js`, usando um `FILTER_MAP` (`{ condition, transform }`) com parâmetros nomeados `@param`.
 - **MySQL principal**, `MySQLDB.query` (`execute`), env `MYSQL_*`: usuários/login e contatos do WhatsApp.
-- **MySQL `catalog`**, `MySQLDB.catalogQuery` / `catalogTransaction`, em servidor próprio, env `MYSQL_CATALOG_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_DATABASE` (cada um vazio cai no `MYSQL_*` principal): catálogo de fotos com as tabelas `products`, `manufacturers`, `colors` e `photos`. Atenção ao nome real da coluna, **`manufactur_code`** (sem "er"), que [PhotoRepository](electron/src/repositories/PhotoRepository.js) expõe com o alias `manufacturer_code`.
+- **MySQL `catalog`**, `MySQLDB.catalogQuery` / `catalogTransaction`, no mesmo servidor e com o mesmo usuário do MySQL principal (`MYSQL_*`), só muda o banco (env `MYSQL_CATALOG_DATABASE`, padrão `catalog`): catálogo de fotos com as tabelas `products`, `manufacturers`, `colors` e `photos`. Atenção ao nome real da coluna, **`manufactur_code`** (sem "er"), que [PhotoRepository](electron/src/repositories/PhotoRepository.js) expõe com o alias `manufacturer_code`.
 
 ### Fotos
 

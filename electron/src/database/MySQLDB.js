@@ -1,13 +1,13 @@
 import mysql from "mysql2/promise";
 import MySQLConfig from "../config/MySQLConfig.js";
 
-/** @param {{host: string, port: number, user: string, password: string, database: string}} config */
-const createPool = ({ host, port, user, password, database }) =>
+/** Um pool por banco, todos no mesmo servidor MySQL. */
+const createPool = (database) =>
   mysql.createPool({
-    host,
-    port,
-    user,
-    password,
+    host: MySQLConfig.host,
+    port: MySQLConfig.port,
+    user: MySQLConfig.user,
+    password: MySQLConfig.password,
     database,
     waitForConnections: true,
     connectionLimit: 10,
@@ -15,10 +15,10 @@ const createPool = ({ host, port, user, password, database }) =>
   });
 
 class MySQLDB {
-  static pool = createPool(MySQLConfig);
+  static pool = createPool(MySQLConfig.database);
 
-  // Banco `catalog` (servidor próprio, env MYSQL_CATALOG_*): produtos, fabricantes, cores e fotos.
-  static catalogPool = createPool(MySQLConfig.catalog);
+  // Banco `catalog`: produtos, fabricantes, cores e fotos.
+  static catalogPool = createPool(MySQLConfig.catalogDatabase);
 
   static async query(sql, params = []) {
     const [rows] = await this.pool.execute(sql, params);
