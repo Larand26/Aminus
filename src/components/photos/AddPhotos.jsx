@@ -35,6 +35,7 @@ class AddPhotos extends Component {
       onChangeDescription,
       onChangeIsEva,
       handleAddNewPhotos,
+      onLookupManufacturer = () => {},
     } = this.props;
     // newPhotos = { newManufacturerCode: "", newPackaging: "", newDescription: "", newPhotos: [{ photo: [Base64], color: "", colorCode: "" }] }
     const photoItems =
@@ -75,6 +76,16 @@ class AddPhotos extends Component {
               label="Referência"
               value={newPhotos?.newManufacturerCode || ""}
               onChange={onChangeManufacturerCode}
+              onKeyPress={(e) => {
+                if (e.key === "Enter") onLookupManufacturer();
+              }}
+            />
+            <Button
+              text="Buscar cores no banco"
+              icon="fa fa-search"
+              className="add-photos-lookup-button"
+              onClick={onLookupManufacturer}
+              disabled={!newPhotos?.newManufacturerCode?.trim()}
             />
             <InputText
               label="Preço de revenda"

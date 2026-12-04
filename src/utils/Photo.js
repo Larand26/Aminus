@@ -14,7 +14,165 @@ import Utils from "./Utils";
  * @property {Array<{id_photo: number, url: string, position: number}>} photos
  */
 
+/**
+ * Cor encontrada para a referência pelo assistente de cadastro.
+ * @typedef {Object} LookupColor
+ * @property {string} key
+ * @property {string} colorCode
+ * @property {string} colorName
+ * @property {number} erpCount quantos produtos do ERP têm essa cor (tamanhos/grades)
+ * @property {CatalogProduct | null} catalogProduct produto do catálogo que já usa essa cor
+ *
+ * @typedef {Object} LookupResult
+ * @property {string} manufacturerCode
+ * @property {number} erpProductsCount
+ * @property {Array<LookupColor>} colors
+ * @property {string} erpDescription nome do produto no ERP, sem a cor, com o código de fabricante
+ * @property {{description: string, resale_price: number, packing: string} | null} catalogInfo
+ */
+
+const normalizeText = (value) =>
+  value == null ? "" : String(value).trim();
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Nome do produto no ERP sem a cor, com o código de fabricante no fim
+ * (quando o nome ainda não traz o código).
+ * @param {Object} row linha de `get-product-registrations`
+ * @param {string} manufacturerCode
+ */
+const buildProductName = (row, manufacturerCode) => {
+  let name = normalizeText(row.PROD_DESCRICAO);
+  if (!name) return "";
+
+  const colorName = normalizeText(row.COR_DESCRICAO);
+  if (colorName) {
+    name = name.replace(
+      new RegExp(`(^|\\s)${escapeRegExp(colorName)}(?=\\s|$)`, "gi"),
+      " ",
+    );
+  }
+  // Limpa espaços duplos e separadores que sobram onde estava a cor.
+  name = name
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\-/|,]+|[\s\-/|,]+$/g, "")
+    .trim();
+
+  const hasCode = new RegExp(
+    `(^|\\s)${escapeRegExp(manufacturerCode)}(?=\\s|$)`,
+    "i",
+  ).test(name);
+  return hasCode ? name : `${name} ${manufacturerCode}`.trim();
+};
+
 class Photo {
+  /**
+   * Busca a referência no ERP (cadastro web) e no catálogo de fotos e devolve as cores
+   * registradas, marcando as que já têm foto no catálogo.
+   * @param {{token: string, manufacturerCode: string}} args
+   * @returns {Promise<{success: boolean, data?: LookupResult, error?: string}>}
+   */
+  static async lookupManufacturer(args) {
+    const { token } = args;
+    const manufacturerCode = normalizeText(args.manufacturerCode);
+    if (!manufacturerCode) {
+      return { success: false, error: "Informe a referência." };
+    }
+
+    try {
+      const [erpResponse, catalogResponse] = await Promise.all([
+        window.api.getProductRegistrations({
+          token,
+          filters: { manufacturer: manufacturerCode },
+        }),
+        window.api.getPhotos({
+          token,
+          filters: { manufacturer: manufacturerCode },
+        }),
+      ]);
+
+      if (!erpResponse?.success) {
+        return {
+          success: false,
+          error: erpResponse?.error || "Erro ao consultar o ERP.",
+        };
+      }
+      if (!catalogResponse?.success) {
+        return {
+          success: false,
+          error: catalogResponse?.error || "Erro ao consultar o catálogo.",
+        };
+      }
+
+      const erpRows = erpResponse.data || [];
+      /** @type {Array<CatalogProduct>} */
+      const catalogProducts = catalogResponse.data || [];
+
+      /** @type {Map<string, LookupColor>} */
+      const colors = new Map();
+      for (const row of erpRows) {
+        const colorCode = normalizeText(row.COD_COR);
+        const colorName = normalizeText(row.COR_DESCRICAO);
+        if (!colorCode && !colorName) continue;
+
+        const key = `${colorCode.toUpperCase()}|${colorName.toUpperCase()}`;
+        const existing = colors.get(key);
+        if (existing) {
+          existing.erpCount += 1;
+          continue;
+        }
+
+        // Mesma regra do backend: conflita por código de cor ou por nome de cor.
+        const catalogProduct =
+          catalogProducts.find(
+            (product) =>
+              (colorCode && normalizeText(product.color_code) === colorCode) ||
+              (colorName &&
+                normalizeText(product.color_name).toUpperCase() ===
+                  colorName.toUpperCase()),
+          ) || null;
+
+        colors.set(key, {
+          key,
+          colorCode,
+          colorName,
+          erpCount: 1,
+          catalogProduct,
+        });
+      }
+
+      const erpDescription =
+        erpRows
+          .map((row) => buildProductName(row, manufacturerCode))
+          .find(Boolean) || "";
+
+      const [firstCatalog] = catalogProducts;
+      const catalogInfo = firstCatalog
+        ? {
+            description: firstCatalog.description || "",
+            resale_price: firstCatalog.resale_price,
+            packing: firstCatalog.packing || "",
+          }
+        : null;
+
+      return {
+        success: true,
+        data: {
+          manufacturerCode,
+          erpProductsCount: erpRows.length,
+          colors: [...colors.values()].sort((a, b) =>
+            a.colorCode.localeCompare(b.colorCode, "pt-BR", { numeric: true }),
+          ),
+          erpDescription,
+          catalogInfo,
+        },
+      };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+
   /** @param {CatalogProduct} product */
   static getPhotoUrls(product) {
     return (product?.photos || [])
@@ -133,6 +291,24 @@ class Photo {
         error: error.message,
         message: "An error occurred while deleting the photo.",
       };
+    }
+  }
+
+  /**
+   * Baixa da Grendene as fotos (posições 00 a 03) de cada cor da referência.
+   * @param {{token: string, manufacturerCode: string, colorCodes: Array<string>}} args
+   * @returns {Promise<{success: boolean, data?: Array<{colorCode: string, photos: Array<string>, positions: Array<string>, error?: string}>, error?: string}>}
+   */
+  static async fetchSupplierPhotos(args) {
+    const { token, manufacturerCode, colorCodes } = args;
+    try {
+      return await window.api.fetchSupplierPhotos({
+        token,
+        manufacturerCode,
+        colorCodes,
+      });
+    } catch (error) {
+      return { success: false, error: error.message };
     }
   }
 

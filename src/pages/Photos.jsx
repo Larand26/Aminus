@@ -12,6 +12,7 @@ import InputText from "../components/inputs/InputText";
 
 // popups
 import EditPhotoPopup from "../components/popups/PopupEditPhoto";
+import PopUpManufacturerLookup from "../components/popups/PopUpManufacturerLookup";
 
 // styles
 import "../styles/pages/photos.css";
@@ -48,6 +49,16 @@ class Photos extends Component {
 
       newPhotos: {
         newPhotos: [{ photo: [], color: "", colorCode: "" }],
+      },
+
+      // Assistente que busca as cores da referência no ERP
+      lookup: {
+        isOpen: false,
+        loading: false,
+        error: null,
+        result: null,
+        key: 0,
+        fetching: false, // baixando as fotos da Grendene
       },
     };
   }
@@ -243,6 +254,159 @@ class Photos extends Component {
     });
   };
 
+  openManufacturerLookup = async () => {
+    const manufacturerCode = (
+      this.state.newPhotos?.newManufacturerCode || ""
+    ).trim();
+    if (!manufacturerCode) return;
+
+    const key = Date.now();
+    this.setState({
+      lookup: { isOpen: true, loading: true, error: null, result: null, key },
+    });
+
+    const response = await PhotoUtil.lookupManufacturer({
+      token: this.state.token,
+      manufacturerCode,
+    });
+
+    // Ignora a resposta de uma busca que já foi substituída por outra.
+    if (this.state.lookup.key !== key) return;
+
+    this.setState({
+      lookup: {
+        isOpen: true,
+        loading: false,
+        error: response.success
+          ? null
+          : `Erro ao buscar a referência: ${response.error}`,
+        result: response.success ? response.data : null,
+        key,
+      },
+    });
+  };
+
+  closeManufacturerLookup = () => {
+    this.setState((prevState) => ({
+      lookup: { ...prevState.lookup, isOpen: false },
+    }));
+  };
+
+  /**
+   * Baixa da Grendene as fotos das cores escolhidas no assistente (até 4 posições por cor)
+   * e coloca cada cor no formulário já com as fotos. Uma cor que já está no formulário
+   * (mesmo código ou nome) só recebe fotos se ainda não tiver nenhuma.
+   */
+  applyManufacturerLookup = async ({
+    colors,
+    description,
+    resalePrice,
+    packing,
+  }) => {
+    const sameText = (a, b) =>
+      (a || "").trim().toUpperCase() === (b || "").trim().toUpperCase();
+    const findInForm = (items, color) =>
+      items.find(
+        (item) =>
+          (color.colorCode && sameText(item.colorCode, color.colorCode)) ||
+          (color.colorName && sameText(item.color, color.colorName)),
+      );
+
+    const currentItems = this.state.newPhotos?.newPhotos || [];
+    const colorCodesToFetch = colors
+      .filter((color) => color.colorCode)
+      .filter((color) => !findInForm(currentItems, color)?.photo?.length)
+      .map((color) => color.colorCode);
+
+    /** @type {Map<string, {photos: Array<string>, error?: string}>} */
+    const fetched = new Map();
+    let fetchError = null;
+    if (colorCodesToFetch.length > 0) {
+      this.setState((prevState) => ({
+        lookup: { ...prevState.lookup, fetching: true },
+      }));
+      const response = await PhotoUtil.fetchSupplierPhotos({
+        token: this.state.token,
+        manufacturerCode: this.state.lookup.result?.manufacturerCode,
+        colorCodes: colorCodesToFetch,
+      });
+      if (response.success) {
+        for (const item of response.data) {
+          fetched.set(item.colorCode.toUpperCase(), item);
+        }
+      } else {
+        fetchError = response.error || "erro desconhecido";
+      }
+    }
+
+    const missing = colorCodesToFetch.filter(
+      (code) => !fetched.get(code.toUpperCase())?.photos?.length,
+    );
+    const networkErrors = [...fetched.values()].filter((item) => item.error);
+
+    let toastInfo = {
+      key: Date.now(),
+      message: `${colors.length} ${colors.length === 1 ? "cor adicionada" : "cores adicionadas"} com as fotos da Grendene.`,
+      type: "sucesso",
+    };
+    if (fetchError) {
+      toastInfo = {
+        key: Date.now(),
+        message: `Cores adicionadas, mas a busca de fotos falhou: ${fetchError}`,
+        type: "falha",
+      };
+    } else if (missing.length > 0) {
+      toastInfo = {
+        key: Date.now(),
+        message: `Sem foto na Grendene${networkErrors.length ? " (ou falha de conexão)" : ""}: ${missing.join(", ")}. Adicione as fotos dessas cores manualmente.`,
+        type: "aviso",
+      };
+    }
+
+    this.setState((prevState) => {
+      const isBlank = (item) =>
+        !item.photo?.length && !item.color?.trim() && !item.colorCode?.trim();
+
+      // Cópias, porque os itens existentes podem receber fotos abaixo.
+      const items = (prevState.newPhotos?.newPhotos || [])
+        .filter((item) => !isBlank(item))
+        .map((item) => ({ ...item }));
+
+      for (const color of colors) {
+        const photos =
+          fetched.get((color.colorCode || "").toUpperCase())?.photos || [];
+        const existing = findInForm(items, color);
+        if (existing) {
+          if (!existing.photo?.length) existing.photo = photos;
+          continue;
+        }
+        items.push({
+          photo: photos,
+          color: color.colorName,
+          colorCode: color.colorCode,
+        });
+      }
+
+      // Mantém a regra do formulário: o último item com foto puxa um item vazio novo.
+      const last = items[items.length - 1];
+      if (!last || this.isPhotoItemComplete(last)) {
+        items.push(this.createEmptyPhotoItem());
+      }
+
+      return {
+        newPhotos: {
+          ...prevState.newPhotos,
+          newPhotos: items,
+          ...(description != null && { newDescription: description }),
+          ...(resalePrice != null && { newResalePrice: resalePrice }),
+          ...(packing != null && { newPackaging: packing }),
+        },
+        lookup: { ...prevState.lookup, isOpen: false, fetching: false },
+        toastInfo,
+      };
+    });
+  };
+
   handleAddNewPhotos = async () => {
     const { newPhotos: formData } = this.state;
     const photosToAdd = formData.newPhotos.filter((photoItem) =>
@@ -376,6 +540,7 @@ class Photos extends Component {
             {this.state.page == "addPhotos" && (
               <AddPhotos
                 handleAddNewPhotos={this.handleAddNewPhotos}
+                onLookupManufacturer={this.openManufacturerLookup}
                 newPhotos={this.state.newPhotos}
                 onChangePhoto={(index, value) =>
                   this.onChangeNewPhotoItem(index, "photo", value)
@@ -442,6 +607,16 @@ class Photos extends Component {
             }}
             product={this.state.selectedEditProduct}
             draft={this.state.editDraft}
+          />
+          <PopUpManufacturerLookup
+            key={`${this.state.lookup.key}-${this.state.lookup.loading}`}
+            isOpen={this.state.lookup.isOpen}
+            loading={this.state.lookup.loading}
+            fetching={this.state.lookup.fetching}
+            error={this.state.lookup.error}
+            result={this.state.lookup.result}
+            onClose={this.closeManufacturerLookup}
+            onApply={this.applyManufacturerLookup}
           />
         </div>
       </>

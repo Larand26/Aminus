@@ -1,4 +1,5 @@
 import PhotoService from "../services/PhotoService.js";
+import SupplierPhotoService from "../services/SupplierPhotoService.js";
 
 class PhotoController {
   static async getPhotosProduct(filters = {}) {
@@ -42,6 +43,19 @@ class PhotoController {
         success: false,
         error: error.message,
         message: "An error occurred while downloading the photo.",
+      };
+    }
+  }
+
+  /** @param {{manufacturerCode: string, colorCodes: Array<string>}} args */
+  static async fetchSupplierPhotos(args) {
+    try {
+      return await SupplierPhotoService.fetchPhotos(args);
+    } catch (error) {
+      return {
+        success: false,
+        error: error.message,
+        message: "An error occurred while fetching supplier photos.",
       };
     }
   }
