@@ -160,6 +160,18 @@ class WebRegistration extends Component {
     });
   }
 
+  /** Altera o CODIGO_COR da linha; só é gravado no ERP ao clicar em "Cadastrar". */
+  setColorCodeChange(value, rowData) {
+    const { COD_INTERNO } = rowData;
+    this.setState((prevState) => ({
+      productsData: prevState.productsData.map((item) =>
+        item.COD_INTERNO === COD_INTERNO
+          ? { ...item, COD_COR: value.toUpperCase() }
+          : item,
+      ),
+    }));
+  }
+
   getColors = async (productsData) => {
     const response = await ProductUtil.getColors({
       token: this.state.token,
@@ -565,6 +577,22 @@ class WebRegistration extends Component {
                       this.setColorChange(value, rowData);
                     }}
                   />
+                )}
+              />
+              <Column
+                label={"Código de cor"}
+                body={(rowData) => (
+                  // Não deixa o clique no input selecionar a linha (e rebuscar as fotos).
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <InputText
+                      className="color-code-input"
+                      value={rowData.COD_COR || ""}
+                      placeholder="Ex.: CG359"
+                      onChange={(value) =>
+                        this.setColorCodeChange(value, rowData)
+                      }
+                    />
+                  </div>
                 )}
               />
               <Column

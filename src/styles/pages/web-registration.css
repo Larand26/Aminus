@@ -115,6 +115,15 @@
   gap: 5px;
 }
 
+/* Input de código de cor dentro da tabela de produtos */
+.color-code-input {
+  min-width: 110px;
+}
+
+.color-code-input input {
+  text-transform: uppercase;
+}
+
 .display-container-2 > div .input-text-container input {
   background-color: transparent !important;
   border: 2px solid var(--cor-fundo) !important;

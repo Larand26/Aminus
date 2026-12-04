@@ -355,7 +355,7 @@ class ProductService {
 
   /**
    * Registra novos produtos
-   * @param {Array<Object{description: string, productParent: string, colorId: number, isActive: boolean, isIntegrated: boolean}>} products
+   * @param {Array<Object{description: string, productParent: string, colorId: number, colorCode: string|null, isActive: boolean, isIntegrated: boolean}>} products
    * @returns {Promise<{success: boolean, data: Object[]|null, error: string|null}>}
    */
   static async registerProducts(products = []) {
@@ -372,9 +372,21 @@ class ProductService {
         SET 
           [DESCRICAO] = @description,
           [SKU_PRODUTO_PAI] = @productParent,
-          [ID_CORES_ECOMERCE] = @colorId
+          [ID_CORES_ECOMERCE] = @colorId,
+          [CODIGO_COR] = @colorCode
         WHERE [ID_CODPRODUTO] = @productId;
       `;
+
+      // CODIGO_COR é varchar(50) e pode ser nulo.
+      const invalidColorCode = products.find(
+        (prod) => prod.colorCode && String(prod.colorCode).length > 50,
+      );
+      if (invalidColorCode) {
+        return {
+          success: false,
+          message: `Código de cor muito longo (máx. 50): ${invalidColorCode.colorCode}`,
+        };
+      }
 
       const queryActiveEcommerce = `
         UPDATE [PRODUTOS_EMPRESASFILIAIS]
@@ -392,6 +404,10 @@ class ProductService {
           { name: "description", value: prod.description },
           { name: "productParent", value: prod.productParent },
           { name: "colorId", value: prod.colorId },
+          {
+            name: "colorCode",
+            value: prod.colorCode ? String(prod.colorCode).trim().toUpperCase() : null,
+          },
           { name: "isActive", value: prod.isActive ? 1 : 0 },
           { name: "isIntegrated", value: prod.isIntegrated ? 1 : 0 },
           { name: "productId", value: prod.productId },

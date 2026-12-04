@@ -83,6 +83,7 @@ class Product {
         description: description,
         productParent: parentProduct,
         colorId: prod.COD_COR_ECOMMERCE || 1,
+        colorCode: String(prod.COD_COR ?? "").trim().toUpperCase() || null,
         isActive: prod?.ATIVO_ECOMMERCE || false,
         isIntegrated: prod?.INTEGRACAO_ECOMMERCE || false,
         productId: prod.COD_INTERNO,
