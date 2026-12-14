@@ -47,26 +47,6 @@ class FrenetService {
     }));
   }
 
-  static #buildBraspressShippingItem(orderItems) {
-    return [
-      {
-        Height: 20, // Altura cm
-        Length: 45, // Comprimento cm
-        Quantity: 1, // Quantidade
-        Weight:
-          orderItems.reduce((total, item) => {
-            const quantity = Math.ceil(Number(item.QUANTIDADE) / 12) || 1;
-            const weight = parseFloat(
-              (Number(item.PESO_BRUTO) * 12).toFixed(2),
-            );
-
-            return total + (weight === 0 ? 5 : weight) * quantity;
-          }, 0) || 20, // Peso kg
-        Width: 30, // Largura cm
-      },
-    ];
-  }
-
   static #buildRequestBodies(shipping) {
     return {
       standardBody: {
@@ -97,15 +77,6 @@ class FrenetService {
           shipping.orderItems,
         ),
       },
-      braspressBody: {
-        SellerCEP: "03050010", // CEP loja
-        RecipientCEP: shipping.cep, // CEP cliente
-        ShipmentInvoiceValue: shipping.price || 100,
-        ShippingServiceCode: "BRAS_R", // Código específico para Braspress
-        ShippingItemArray: this.#buildBraspressShippingItem(
-          shipping.orderItems,
-        ),
-      },
     };
   }
 
@@ -121,14 +92,12 @@ class FrenetService {
         standardBody,
         customBody,
         standardDimensions203045Body,
-        braspressBody,
       } = this.#buildRequestBodies(shipping);
 
       const requests = {
         standard: standardBody,
         custom: customBody,
         "20-30-45": standardDimensions203045Body,
-        braspress: braspressBody,
       };
 
       // allSettled: se uma cotação falhar, as outras continuam aparecendo

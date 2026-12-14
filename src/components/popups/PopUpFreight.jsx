@@ -111,8 +111,8 @@ class PopUpFreight extends Component {
         </div>
         <p className="freight-legend">
           Braspress e Rodonaves: peso real (caixa 20×30×45). Demais
-          transportadoras: peso cubado (medidas do produto). Braspress e JAM têm
-          cálculo específico (passe o mouse na etiqueta).
+          transportadoras: peso cubado (medidas do produto). JAM tem cálculo
+          específico (passe o mouse na etiqueta).
         </p>
       </>
     );

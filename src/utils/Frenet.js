@@ -49,12 +49,6 @@ class Frenet {
    * para o ServiceCode da chave; para as demais ela é ignorada.
    */
   static SPECIAL_RULES = {
-    BRAS_R: {
-      source: "braspress",
-      label: "Volume único",
-      description:
-        "Braspress: peso total do pedido em um único volume 20×30×45",
-    },
     JAM: {
       source: "custom",
       label: "Maior item",
@@ -133,10 +127,10 @@ class Frenet {
   }
 
   /**
-   * Junta as 4 cotações da Frenet em uma linha por transportadora.
+   * Junta as 3 cotações da Frenet em uma linha por transportadora.
    * Nenhuma transportadora é descartada: as que falharam em todas as
    * cotações aparecem como indisponíveis, com o motivo.
-   * @param {Object|null} data { standard, custom, "20-30-45", braspress }
+   * @param {Object|null} data { standard, custom, "20-30-45" }
    * @returns {FreightRow[]|null}
    */
   static buildFreightRows(data) {
@@ -148,7 +142,9 @@ class Frenet {
 
     const box = byCode("20-30-45");
     const product = byCode("standard");
-    const sources = { custom: byCode("custom"), braspress: byCode("braspress") };
+    const sources = {
+      custom: byCode("custom"),
+    };
 
     // Ordem: 20-30-45, depois o que só veio nas outras cotações
     const codes = new Set([...box.keys(), ...product.keys()]);
@@ -182,10 +178,11 @@ class Frenet {
 
       return {
         code,
-        name:
-          reference?.ServiceDescription || reference?.Carrier || code || "",
+        name: reference?.ServiceDescription || reference?.Carrier || code || "",
         carrier: reference?.Carrier || "",
-        rule: rule ? { label: rule.label, description: rule.description } : null,
+        rule: rule
+          ? { label: rule.label, description: rule.description }
+          : null,
         quotes,
         weight: realWeight ? "real" : "cubado",
         source: source || null,
